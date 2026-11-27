@@ -1,12 +1,15 @@
 import { Seo } from '@/components/ui/Seo'
+import { pageSeo } from '@/data/seo'
+import { homeSchema } from '@/lib/schema'
 import { Hero } from '@/components/home/Hero'
 import { ProductScroll } from '@/components/home/ProductScroll'
 import { RobotDog } from '@/components/home/RobotDog'
 import { WhySure } from '@/components/home/WhySure'
+import { GuideLinks } from '@/components/ui/GuideLinks'
+import { articles } from '@/data/articles'
 import { Testimonials } from '@/components/ui/Testimonial'
 import { ContactPaths } from '@/components/home/ContactPaths'
 import { BrandClosing } from '@/components/brand/BrandClosing'
-import { site } from '@/data/site'
 
 /**
  * Home: hero, product ecosystem, the robotic inspection dog (in development), why us, start here, closing.
@@ -17,14 +20,14 @@ export default function Home() {
   return (
     <>
       <Seo
-        title="SiteSureLabs | AI Products & Enterprise Engineering"
-        description={site.description}
-        path="/"
+        {...pageSeo('/')}
+        jsonLd={homeSchema()}
       />
       <Hero />
       <ProductScroll />
       <RobotDog />
       <WhySure />
+      <GuideLinks id="home-guides-t" title="Guides for construction teams." slugs={articles.map((a) => a.slug)} />
       <Testimonials />
       <ContactPaths />
       <BrandClosing />

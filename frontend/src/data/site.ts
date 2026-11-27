@@ -1,3 +1,4 @@
+import { publishedArticles } from './articles'
 /** Company-level content. Anything marked CONFIRM must be verified by the business before launch. */
 
 export const site = {
@@ -5,9 +6,10 @@ export const site = {
   url: 'https://sitesurelabs.com',
   tagline: 'Intelligence engineered for the real world.',
   description:
-    'SiteSureLabs builds AI-powered products and intelligent systems for enterprises: computer vision, document intelligence, LLMs and workflow automation.',
-  // CONFIRM: real contact mailbox. Placeholder until the domain mailbox exists.
-  email: 'support@sitesurelabs.com',
+    'SiteSureLabs builds AI-powered construction technology and enterprise software that improve construction inspection, project visibility, operational efficiency and digital transformation.',
+  // Public contact address, confirmed by the owner 2026-11-09. Shown in the footer, on the Contact page and in the legal pages.
+  // (Where enquiry-form notifications are sent is a separate server setting, NOTIFY_TO in the server's .env.)
+  email: 'mhcai@myhomeconstructions.com',
   // CONFIRM: registered address / city. Intentionally omitted until provided.
   address: null as string | null,
   // CONFIRM: social profile URLs. Left empty so no dead links are rendered.
@@ -19,8 +21,10 @@ export const nav = [
   { label: 'Products', to: '/products' },
   { label: 'Services', to: '/services' },
   { label: 'About', to: '/about' },
+  // The Blog link appears only once an article has been approved (review: 'approved' in data/articles.ts).
+  ...(publishedArticles().length > 0 ? [{ label: 'Blog', to: '/blog' }] : []),
   { label: 'Contact', to: '/contact' },
-] as const
+] as { label: string; to: string }[]
 
 export const legalNav = [
   { label: 'Privacy Policy', to: '/privacy' },

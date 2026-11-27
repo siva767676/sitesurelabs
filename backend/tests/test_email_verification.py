@@ -296,7 +296,8 @@ def test_the_email_text(monkeypatch):
         def __init__(self, host, port, timeout): sent.append(("connect", host, port))
         def __enter__(self): return self
         def __exit__(self, *a): return False
-        def starttls(self): sent.append(("starttls",))
+        def ehlo(self): sent.append(("ehlo",))
+        def starttls(self, context=None): sent.append(("starttls",))
         def login(self, u, p): sent.append(("login", u))
         def send_message(self, msg): sent.append(("message", msg))
 
@@ -304,6 +305,6 @@ def test_the_email_text(monkeypatch):
     s = Settings(smtp_host="mail.test", smtp_username="user", smtp_password="pw", notify_from="SiteSureLabs <noreply@sitesurelabs.com>", _env_file=None)
     send_verification_email("a@acme.com", "482913", s)
     msg = next(x[1] for x in sent if x[0] == "message")
-    assert msg["To"] == "a@acme.com" and msg["From"].endswith("<noreply@sitesurelabs.com>")
+    assert msg["To"] == "a@acme.com" and msg["From"].endswith("<noreply@sitesurelabs.com>") and msg["Message-ID"]
     assert "482913" in msg["Subject"] and "482913" in msg.get_content() and "10 minutes" in msg.get_content()
     assert ("starttls",) in sent and ("login", "user") in sent

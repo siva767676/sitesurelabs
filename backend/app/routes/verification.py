@@ -56,7 +56,7 @@ def request_code(data: CodeRequestIn, request: Request, db: Session = Depends(ge
         raise ApiError(503, "verification_unavailable", "We cannot send verification codes right now. Please email us instead.")
 
     # A newer code replaces any older one that was never used (the old row stays, expired, so it still counts towards the hourly limit).
-    db.execute(update(EmailVerification).where(EmailVerification.email == email, EmailVerification.verified_at.is_(None)).values(expires_at=now))
+    db.execute(update(EmailVerification).where(EmailVerification.email == email, EmailVerification.verified_at.is_(None)).values(expires_at=now - timedelta(seconds=1)))
 
     code = new_code()
     challenge = EmailVerification(
@@ -91,7 +91,7 @@ def verify_code(data: CodeVerifyIn, request: Request, db: Session = Depends(get_
 
     now = datetime.now(timezone.utc)
     ch = db.get(EmailVerification, data.challenge_id)
-    if ch is None or ch.verified_at is not None or ch.expires_at < now:
+    if ch is None or ch.verified_at is not None or ch.expires_at <= now:
         raise ApiError(400, "code_expired", _WRONG_OR_OLD)
     if ch.attempts >= settings.otp_max_attempts:
         raise ApiError(400, "too_many_attempts", "Too many wrong codes. Please request a new one.")

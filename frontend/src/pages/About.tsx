@@ -1,4 +1,6 @@
 import { Seo } from '@/components/ui/Seo'
+import { pageSeo } from '@/data/seo'
+import { breadcrumbSchema } from '@/lib/schema'
 import { PageHero } from '@/components/ui/PageHero'
 import { Reveal } from '@/components/ui/Reveal'
 import { CtaBand } from '@/components/ui/CtaBand'
@@ -10,7 +12,7 @@ import { Link } from 'react-router-dom'
 export default function About() {
   return (
     <>
-      <Seo title="About" description="SiteSureLabs is an AI product company building practical, product-first AI for enterprises." path="/about" />
+      <Seo {...pageSeo('/about')} jsonLd={breadcrumbSchema([{ name: 'Home', path: '/' }, { name: 'About', path: '/about' }])} />
       <PageHero
         eyebrow="About SiteSureLabs"
         lines={['Practical AI,', 'built as *product.*']}

@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react'
-import { Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes } from 'react-router-dom'
 import { Layout } from '@/components/layout/Layout'
 import { Boundary, ErrorState, RouteFallback } from '@/components/ui/States'
 import Home from '@/pages/Home'
@@ -26,6 +26,8 @@ const ProductDetail = lazy(load(() => import('@/pages/ProductDetail')))
 const Services = lazy(load(() => import('@/pages/Services')))
 const About = lazy(load(() => import('@/pages/About')))
 const Contact = lazy(load(() => import('@/pages/Contact')))
+const Blog = lazy(load(() => import('@/pages/Blog')))
+const Article = lazy(load(() => import('@/pages/Article')))
 const Legal = lazy(load(() => import('@/pages/Legal')))
 const NotFound = lazy(load(() => import('@/pages/NotFound')))
 
@@ -37,9 +39,13 @@ export default function App() {
           <Route element={<Layout />}>
             <Route index element={<Home />} />
             <Route path="products" element={<Products />} />
+            {/* SiteVision moved from /products/sitevision. nginx sends the permanent 301; this covers in-app navigation. */}
+            <Route path="products/sitevision" element={<Navigate to="/products/site-vision" replace />} />
             <Route path="products/:slug" element={<ProductDetail />} />
             <Route path="services" element={<Services />} />
             <Route path="about" element={<About />} />
+            <Route path="blog" element={<Blog />} />
+            <Route path="blog/:slug" element={<Article />} />
             <Route path="contact" element={<Contact />} />
             <Route path="privacy" element={<Legal doc="privacy" />} />
             <Route path="terms" element={<Legal doc="terms" />} />
