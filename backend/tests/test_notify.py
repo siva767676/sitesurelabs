@@ -13,7 +13,7 @@ from app.main import create_app
 
 VALID = {
     "kind": "demo", "name": "Asha Rao", "email": "asha@acme-builders.com", "company": "Acme Builders", "interest": "anviksha",
-    "message": "We want to see Anviksha on our tower inspections next quarter.", "budget": "", "timeline": "1-3m",
+    "message": "We want to see Anviksha on our tower inspections next quarter.", "phone": "+91 98765 43210",
     "consent": True, "website": "", "form_elapsed_ms": 12_000,
 }
 
@@ -230,3 +230,10 @@ def test_cli_status_never_prints_the_password(tmp_path, monkeypatch, capsys):
     assert cli.main(["status"]) == 0
     out = capsys.readouterr().out
     assert "credentials : set" in out and "not-a-real-secret" not in out and "AKIAEXAMPLE" not in out
+
+
+def test_notification_carries_the_phone_number_and_no_budget_or_timeline(tmp_path):
+    submit(settings(tmp_path))
+    body = FakeSMTP.sent[0][0].get_content()
+    assert "Phone:    +91 98765 43210" in body
+    assert "Budget" not in body and "Timeline" not in body

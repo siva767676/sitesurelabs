@@ -43,8 +43,8 @@ def create_enquiry(data: EnquiryIn, request: Request, background: BackgroundTask
 
     enquiry = Enquiry(
         id=f"SSL-{secrets.token_hex(4).upper()}",
-        kind=data.kind, name=data.name, email=data.email, company=data.company, interest=data.interest,
-        message=data.message, budget=data.budget, timeline=data.timeline,
+        kind=data.kind, name=data.name, email=data.email, company=data.company, phone=data.phone, interest=data.interest,
+        message=data.message,
         content_hash=ch, ip_hash=ip_hash, user_agent=(request.headers.get("user-agent") or "")[:300],
     )
     verification.consumed_at = datetime.now(timezone.utc)  # one verification, one enquiry
@@ -91,7 +91,7 @@ def list_enquiries(
     return [
         EnquiryAdminOut(
             id=r.id, created_at=r.created_at.isoformat(), kind=r.kind, name=r.name, email=r.email, company=r.company,
-            interest=r.interest, message=r.message, budget=r.budget, timeline=r.timeline, notified=r.notified,
+            phone=r.phone, interest=r.interest, message=r.message, notified=r.notified,
         )
         for r in rows
     ]

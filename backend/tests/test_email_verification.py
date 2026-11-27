@@ -13,7 +13,7 @@ from app.main import create_app
 EMAIL = "asha@acme-builders.com"
 ENQUIRY = {
     "kind": "demo", "name": "Asha Rao", "email": EMAIL, "company": "Acme Builders", "interest": "anviksha",
-    "message": "We want to see Anviksha on our tower inspections next quarter.", "budget": "", "timeline": "1-3m",
+    "message": "We want to see Anviksha on our tower inspections next quarter.", "phone": "+91 98765 43210",
     "consent": True, "website": "", "form_elapsed_ms": 12_000,
 }
 
@@ -306,5 +306,8 @@ def test_the_email_text(monkeypatch):
     send_verification_email("a@acme.com", "482913", s)
     msg = next(x[1] for x in sent if x[0] == "message")
     assert msg["To"] == "a@acme.com" and msg["From"].endswith("<noreply@sitesurelabs.com>") and msg["Message-ID"]
-    assert "482913" in msg["Subject"] and "482913" in msg.get_content() and "10 minutes" in msg.get_content()
+    assert "482913" in msg["Subject"] and "482913" in msg.get_body(("plain",)).get_content() and "10 minutes" in msg.get_body(("plain",)).get_content()
+    html = msg.get_body(("html",)).get_content()
+    assert "482913" in html and "sitesurelabs.com" in html  # the same message, readable in any mail app
+    assert msg["Auto-Submitted"] == "auto-generated" and msg["Date"]
     assert ("starttls",) in sent and ("login", "user") in sent

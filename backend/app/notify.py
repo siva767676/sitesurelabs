@@ -63,7 +63,7 @@ def _body(e: Enquiry) -> str:
     return (
         f"New {e.kind} enquiry  [{e.id}]\n\n"
         f"Name:     {e.name}\nEmail:    {e.email}\nCompany:  {e.company}\n"
-        f"Interest: {e.interest}\nBudget:   {e.budget or '-'}\nTimeline: {e.timeline or '-'}\n"
+        f"Phone:    {e.phone or '-'}\nInterest: {e.interest}\n"
         f"Received: {e.created_at.isoformat()}\n\n"
         f"{e.message}\n\n"
         f"--\nSent by the SiteSureLabs website. Reply to this message to answer {_oneline(e.name, 60)} directly.\n"
@@ -150,19 +150,39 @@ def send_with_retry(msg: EmailMessage, s: Settings) -> None:
 
 
 def build_verification_message(to: str, code: str, s: Settings) -> EmailMessage:
-    """The one-time code for the enquiry form. Plain text, and it says what to do if the visitor did not ask for it."""
+    """The one-time code for the enquiry form: a plain-text and an HTML version of the same short message, with the headers
+    mail systems expect from automated mail (Date, Message-ID, Auto-Submitted). Mailbox filters are stricter with a bare
+    one-line text message from a young sending domain, so it says who sent it, why, and what to do if it was not asked for."""
+    minutes = max(1, s.otp_ttl_seconds // 60)
     msg = EmailMessage()
     msg["Subject"] = f"{code} is your SiteSureLabs verification code"
     msg["From"] = s.notify_from or DEFAULT_FROM
     msg["To"] = to
     msg["Date"] = formatdate(localtime=False)
     msg["Message-ID"] = make_msgid(domain="sitesurelabs.com")
-    minutes = max(1, s.otp_ttl_seconds // 60)
-    msg.set_content(
+    msg["Auto-Submitted"] = "auto-generated"  # RFC 3834: no out-of-office replies, and filters know it is automatic
+    msg["X-Auto-Response-Suppress"] = "All"
+    text = (
         f"Your SiteSureLabs verification code is: {code}\n\n"
-        f"Enter it on the contact form to confirm this e-mail address. It works for {minutes} minutes and only once.\n\n"
-        "If you did not ask for this, you can safely ignore this message.\n"
+        "You asked for this code on the contact form at sitesurelabs.com to confirm that this e-mail address is yours.\n"
+        f"Enter it on that page within {minutes} minutes. It works once.\n\n"
+        "If you did not ask for this, you can safely ignore this message. Nobody can use your address without the code.\n\n"
+        "SiteSureLabs\nhttps://sitesurelabs.com\n"
     )
+    html = (
+        '<!doctype html><html><body style="margin:0;padding:24px;background:#f5f5f5;font-family:Arial,Helvetica,sans-serif;color:#22252a">'
+        '<div style="max-width:480px;margin:0 auto;background:#ffffff;border-radius:8px;padding:28px">'
+        '<p style="margin:0 0 16px;font-size:15px">Your SiteSureLabs verification code is:</p>'
+        f'<p style="margin:0 0 20px;font-size:32px;letter-spacing:6px;font-weight:bold">{code}</p>'
+        '<p style="margin:0 0 12px;font-size:14px;line-height:1.5">You asked for this code on the contact form at '
+        '<a href="https://sitesurelabs.com/contact" style="color:#b8400b">sitesurelabs.com</a> to confirm that this e-mail address is yours. '
+        f'Enter it on that page within {minutes} minutes. It works once.</p>'
+        '<p style="margin:0;font-size:13px;line-height:1.5;color:#565b62">If you did not ask for this, you can safely ignore this message. '
+        'Nobody can use your address without the code.</p>'
+        '</div></body></html>'
+    )
+    msg.set_content(text)
+    msg.add_alternative(html, subtype="html")
     return msg
 
 
@@ -176,7 +196,7 @@ def send_verification_email(to: str, code: str, s: Settings) -> None:
 def _send_webhook(e: Enquiry, s: Settings) -> None:
     payload = {
         "id": e.id, "created_at": e.created_at.isoformat(), "kind": e.kind, "name": e.name, "email": e.email, "company": e.company,
-        "interest": e.interest, "budget": e.budget, "timeline": e.timeline, "message": e.message,
+        "phone": e.phone, "interest": e.interest, "message": e.message,
     }
     httpx.post(s.webhook_url, json=payload, timeout=10.0).raise_for_status()
 

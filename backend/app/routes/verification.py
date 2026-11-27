@@ -27,6 +27,11 @@ def _limit(request: Request, bucket: str, limit: int, window: int, ip_hash: str)
         raise ApiError(429, "rate_limited", "Too many attempts. Please wait a little and try again.", headers={"Retry-After": str(wait)})
 
 
+def _mask(email: str) -> str:
+    local, _, domain = email.partition("@")
+    return f"{local[:1]}***@{domain}"
+
+
 @router.post("/request", response_model=CodeRequestOut)
 def request_code(data: CodeRequestIn, request: Request, db: Session = Depends(get_db)) -> CodeRequestOut:
     """E-mail a 6-digit code to the address. At most one a minute, five an hour per address."""
@@ -70,6 +75,9 @@ def request_code(data: CodeRequestIn, request: Request, db: Session = Depends(ge
     if settings.smtp_host:
         try:
             send_verification_email(email, code, settings)
+            # Handed to the SMTP server (Amazon SES), which only means accepted. If a visitor says the mail never came, this
+            # line tells apart "we never sent it" from "it was sent and the visitor's mail system filtered it".
+            log.info("verification e-mail accepted by the SMTP server", extra={"ctx": {"to": _mask(email), "challenge": challenge.id[:8]}})
         except Exception:  # noqa: BLE001 - any SMTP failure: the visitor can try again, nothing was sent
             log.exception("could not send the verification e-mail")
             db.delete(challenge)

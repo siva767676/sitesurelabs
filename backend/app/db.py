@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, TypeDecorator, create_engine, event
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, TypeDecorator, create_engine, event, text
 from sqlalchemy.engine import Dialect, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -37,8 +37,10 @@ class Enquiry(Base):
     name: Mapped[str] = mapped_column(String(120))
     email: Mapped[str] = mapped_column(String(254), index=True)
     company: Mapped[str] = mapped_column(String(160))
+    phone: Mapped[str] = mapped_column(String(32), default="")
     interest: Mapped[str] = mapped_column(String(32))
     message: Mapped[str] = mapped_column(Text)
+    # no longer asked for; the columns stay so enquiries stored before the form changed keep their values
     budget: Mapped[str] = mapped_column(String(16), default="")
     timeline: Mapped[str] = mapped_column(String(16), default="")
     content_hash: Mapped[str] = mapped_column(String(64))  # email + message, for duplicate detection
@@ -67,6 +69,15 @@ class EmailVerification(Base):
     consumed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # set when an enquiry used it
 
 
+def _add_missing_columns(engine) -> None:
+    """create_all makes new tables but never changes an existing one. A database created before the phone field existed
+    gets the column here, once; its stored enquiries get an empty phone."""
+    with engine.begin() as conn:
+        have = {row[1] for row in conn.execute(text("PRAGMA table_info(enquiries)"))}
+        if "phone" not in have:
+            conn.execute(text("ALTER TABLE enquiries ADD COLUMN phone VARCHAR(32) NOT NULL DEFAULT ''"))
+
+
 def make_session_factory(database_url: str) -> sessionmaker[Session]:
     """SQLite engine. The database file, its folder and the table are created on first use."""
     url = make_url(database_url)
@@ -89,6 +100,7 @@ def make_session_factory(database_url: str) -> sessionmaker[Session]:
         dbapi_connection.execute("PRAGMA journal_mode=WAL")
 
     Base.metadata.create_all(engine)
+    _add_missing_columns(engine)
     return sessionmaker(engine, expire_on_commit=False)
 
 

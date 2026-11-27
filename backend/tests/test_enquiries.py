@@ -17,8 +17,7 @@ VALID = {
     "company": "Acme Builders",
     "interest": "anviksha",
     "message": "We want to see Anviksha on our tower inspections next quarter.",
-    "budget": "",
-    "timeline": "1-3m",
+    "phone": "+91 98765 43210",
     "consent": True,
     "website": "",
     "form_elapsed_ms": 12_000,
@@ -244,3 +243,77 @@ def test_real_turnstile_and_admin_values_are_kept(tmp_path):
     s = Settings(app_env="test", database_url=f"sqlite:///{tmp_path / 't.db'}", turnstile_secret_key="0x4AAAAAAAreal", admin_token="a-long-random-token")
     assert s.turnstile_secret_key == "0x4AAAAAAAreal"
     assert s.admin_token == "a-long-random-token"
+
+
+# --- the contact form's fields: phone in, budget / timeline / other enquiry types out, 500 characters ---------------
+
+@pytest.mark.parametrize("phone", ["+91 98765 43210", "098765 43210", "(040) 2345 6789", "+1 (415) 555-0132", "98765-43210", "  +91   98765 43210  "])
+def test_valid_phone_numbers_are_accepted_and_stored(client, phone):
+    r = post(client, phone=phone)
+    assert r.status_code == 201
+    row = client.get("/api/admin/enquiries", headers={"Authorization": "Bearer secret-token"}).json()[0]
+    assert row["phone"] == " ".join(phone.split())  # stored tidy: single spaces, no padding
+
+
+@pytest.mark.parametrize("phone", ["", "   ", "12345", "abc", "phone: 98765 43210", "98765 43210 ext 5", "9" * 16, "++91 98765 43210", "98765 43210; DROP TABLE enquiries"])
+def test_bad_phone_numbers_are_rejected(client, phone):
+    r = post(client, phone=phone)
+    assert r.status_code == 422 and "phone" in r.json()["error"]["fields"]
+
+
+def test_phone_is_required(client):
+    body = {**VALID}
+    body.pop("phone")
+    body["email_token"] = verified_token(client)
+    r = client.post("/api/enquiries", json=body)
+    assert r.status_code == 422 and r.json()["error"]["fields"]["phone"]
+
+
+def test_message_limit_is_500_characters(client):
+    ok = post(client, message="a" * 500)
+    assert ok.status_code == 201
+    too_long = post(client, message="b" * 501)
+    assert too_long.status_code == 422 and "message" in too_long.json()["error"]["fields"]
+    assert post(client, message="short").status_code == 422  # the 20-character minimum is unchanged
+
+
+@pytest.mark.parametrize("extra", [{"budget": "small"}, {"timeline": "asap"}, {"budget": "", "timeline": ""}])
+def test_budget_and_timeline_are_no_longer_accepted(client, extra):
+    r = post(client, **extra)
+    assert r.status_code == 422
+
+
+@pytest.mark.parametrize("kind", ["project", "general", "other", ""])
+def test_only_demo_requests_are_accepted(client, kind):
+    assert post(client, kind=kind).status_code == 422
+
+
+def test_database_made_before_the_phone_field_is_upgraded_in_place(tmp_path):
+    import sqlite3
+
+    path = tmp_path / "old.db"
+    con = sqlite3.connect(path)
+    con.executescript(
+        """
+        CREATE TABLE enquiries (
+            id VARCHAR(24) NOT NULL PRIMARY KEY, created_at DATETIME NOT NULL, kind VARCHAR(16) NOT NULL, name VARCHAR(120) NOT NULL,
+            email VARCHAR(254) NOT NULL, company VARCHAR(160) NOT NULL, interest VARCHAR(32) NOT NULL, message TEXT NOT NULL,
+            budget VARCHAR(16) NOT NULL, timeline VARCHAR(16) NOT NULL, content_hash VARCHAR(64) NOT NULL, ip_hash VARCHAR(64) NOT NULL,
+            user_agent VARCHAR(300) NOT NULL, notified BOOLEAN NOT NULL, notify_error TEXT
+        );
+        INSERT INTO enquiries VALUES ('SSL-OLD00001', '2026-11-01 09:00:00', 'general', 'Old Customer', 'old@legacy-co.com', 'Legacy Co',
+            'other', 'An enquiry stored before the phone field existed.', 'small', 'asap', 'h', 'i', 'ua', 1, NULL);
+        """
+    )
+    con.commit()
+    con.close()
+
+    settings = Settings(app_env="test", database_url=f"sqlite:///{path}", admin_token="secret-token", _env_file=None)
+    with TestClient(create_app(settings)) as c:
+        rows = c.get("/api/admin/enquiries", headers={"Authorization": "Bearer secret-token"}).json()
+        assert len(rows) == 1 and rows[0]["id"] == "SSL-OLD00001" and rows[0]["phone"] == ""  # kept, with an empty phone
+    with TestClient(create_app(settings)):  # starting again must not try to add the column twice
+        pass
+    con = sqlite3.connect(path)
+    assert [r[1] for r in con.execute("PRAGMA table_info(enquiries)")].count("phone") == 1
+    con.close()
