@@ -7,7 +7,9 @@ declare global {
 }
 
 const SRC = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-export const turnstileSiteKey = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
+// A blank value, or one that is only .env comment text (starts with #), means the check is off.
+const rawSiteKey = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim()
+export const turnstileSiteKey = rawSiteKey && !rawSiteKey.startsWith('#') ? rawSiteKey : undefined
 
 /** Optional Cloudflare Turnstile widget. Renders nothing unless VITE_TURNSTILE_SITE_KEY is set;
  *  the backend only enforces it when TURNSTILE_SECRET_KEY is configured. */

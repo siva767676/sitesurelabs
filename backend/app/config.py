@@ -42,6 +42,16 @@ class Settings(BaseSettings):
     # Bearer token for GET /api/admin/enquiries. The endpoint is disabled when unset.
     admin_token: str | None = None
 
+    @field_validator("turnstile_secret_key", "admin_token", mode="before")
+    @classmethod
+    def _not_a_comment(cls, v: object) -> object:
+        """A line like `KEY=      # note` in a .env file reaches Docker Compose as the text "# note", not as nothing.
+        For these two settings that would switch a feature on (bot check, admin API) with a made-up value, so a value
+        that is blank or starts with # counts as not set."""
+        if isinstance(v, str) and (not v.strip() or v.strip().startswith("#")):
+            return None
+        return v
+
     @field_validator("database_url")
     @classmethod
     def _sqlite_only(cls, v: str) -> str:

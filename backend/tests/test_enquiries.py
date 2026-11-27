@@ -202,3 +202,17 @@ def test_in_memory_database():
 def test_only_sqlite_is_accepted(url):
     with pytest.raises(ValidationError, match="SQLite"):
         Settings(database_url=url, _env_file=None)
+
+
+@pytest.mark.parametrize("junk", ["# server secret, only if you use Turnstile", "   # note", "", "   "])
+def test_comment_text_or_blank_does_not_switch_on_turnstile_or_admin(junk, tmp_path):
+    # `KEY=      # note` in a .env reaches the API as "# note"; that must not enable the bot check or the admin API.
+    s = Settings(app_env="test", database_url=f"sqlite:///{tmp_path / 't.db'}", turnstile_secret_key=junk, admin_token=junk)
+    assert s.turnstile_secret_key is None
+    assert s.admin_token is None
+
+
+def test_real_turnstile_and_admin_values_are_kept(tmp_path):
+    s = Settings(app_env="test", database_url=f"sqlite:///{tmp_path / 't.db'}", turnstile_secret_key="0x4AAAAAAAreal", admin_token="a-long-random-token")
+    assert s.turnstile_secret_key == "0x4AAAAAAAreal"
+    assert s.admin_token == "a-long-random-token"
