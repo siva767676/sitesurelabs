@@ -18,7 +18,7 @@ export default function Contact() {
       <section className="pb-[var(--section-y)]" aria-label="Enquiry form">
         <div className="container-x">
           <div className="grid-12 gap-y-12 lg:gap-y-14">
-            <aside className="order-2 col-span-12 lg:order-none lg:col-span-4">
+            <aside className="order-2 col-span-12 lg:order-none lg:col-span-4"> 
               <div className="lg:sticky lg:top-[calc(var(--header-h)+32px)]">
                 <p className="t-label mb-6">What happens next</p>
                 <ol className="space-y-6">
