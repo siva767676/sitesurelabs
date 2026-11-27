@@ -34,13 +34,13 @@ const isPhone = (v: string) => /^\+?\(?[0-9][0-9 ().-]*$/.test(v.replace(/\s+/g,
 
 export const enquirySchema = z.object({
   kind: z.literal('demo'), // the form is a demo request
-  name: z.string().trim().min(2, 'Please enter your name').max(120, 'That name is too long'),
+  name: z.string().trim().min(2, 'Please enter your name').max(120, 'That name is too long').refine((v) => (v.match(/\p{L}/gu) ?? []).length >= 2, 'Please enter your full name'),
   email: z
     .string().trim()
     .email('Enter a valid email address')
     .max(254)
     .refine((e) => !FREE_EMAIL_DOMAINS.includes(e.split('@')[1]?.toLowerCase() ?? ''), 'Please use your business email address'),
-  company: z.string().trim().min(2, 'Please enter your company').max(160),
+  company: z.string().trim().min(2, 'Please enter your company').max(160).refine((v) => (v.match(/[\p{L}\p{N}]/gu) ?? []).length >= 2, 'Please enter your company name'),
   phone: z.string().trim().min(1, 'Please enter your phone number').max(32, 'That phone number is too long').refine(isPhone, 'Please enter a valid phone number, for example +91 98765 43210'),
   interest: z.enum(values(interests), 'Please choose a product or service'),
   message: z.string().trim().min(20, 'Please share a little more detail (at least 20 characters)').max(MESSAGE_MAX, `Please keep this under ${MESSAGE_MAX} characters`),

@@ -323,3 +323,33 @@ def test_database_made_before_the_phone_field_is_upgraded_in_place(tmp_path):
 def test_products_in_development_are_not_offered_as_an_interest(client, interest):
     r = post(client, interest=interest)
     assert r.status_code == 422 and "interest" in r.json()["error"]["fields"]
+
+
+@pytest.mark.parametrize("name", ["1234", "--", "A", "!!", "12"])
+def test_a_name_needs_letters(client, name):
+    r = post(client, name=name)
+    assert r.status_code == 422 and "name" in r.json()["error"]["fields"]
+
+
+@pytest.mark.parametrize("name", ["Li", "Asha Rao", "Siva Sathivada", "José Álvarez", "Ananya K."])
+def test_ordinary_names_are_accepted(client, name):
+    assert post(client, name=name).status_code == 201
+
+
+@pytest.mark.parametrize("company", ["--", "!!", " . "])
+def test_a_company_needs_letters_or_digits(client, company):
+    r = post(client, company=company)
+    assert r.status_code == 422 and "company" in r.json()["error"]["fields"]
+
+
+@pytest.mark.parametrize("company", ["3M", "Acme Builders", "L&T"])
+def test_ordinary_company_names_are_accepted(client, company):
+    assert post(client, company=company).status_code == 201
+
+
+@pytest.mark.parametrize("missing", ["name", "email", "company", "phone", "interest", "message", "consent"])
+def test_every_field_is_required(client, missing):
+    body = {**VALID, "email_token": verified_token(client)}
+    body.pop(missing)
+    r = client.post("/api/enquiries", json=body)
+    assert r.status_code == 422 and missing in r.json()["error"]["fields"]

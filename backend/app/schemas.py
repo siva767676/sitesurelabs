@@ -40,6 +40,20 @@ class EnquiryIn(BaseModel):
     def _clean(cls, v: str) -> str:
         return _CONTROL.sub("", v)
 
+    @field_validator("name")
+    @classmethod
+    def _name_has_letters(cls, v: str) -> str:
+        if len(re.findall(r"[^\W\d_]", v)) < 2:
+            raise ValueError("Please enter your full name")
+        return v
+
+    @field_validator("company")
+    @classmethod
+    def _company_has_letters_or_digits(cls, v: str) -> str:
+        if len(re.findall(r"[^\W_]", v)) < 2:
+            raise ValueError("Please enter your company name")
+        return v
+
     @field_validator("phone")
     @classmethod
     def _phone(cls, v: str) -> str:

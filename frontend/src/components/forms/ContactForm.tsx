@@ -12,11 +12,11 @@ import { EmailVerificationPanel, useEmailVerification } from './EmailVerificatio
 const now = () => Date.now()
 const serviceToInterest: Record<string, EnquiryForm['interest']> = {}
 
-function Field({ id, label, optional, required, error, children }: { id: string; label: string; optional?: boolean; required?: boolean; error?: string; children: ReactNode }) {
+function Field({ id, label, optional, error, children }: { id: string; label: string; optional?: boolean; error?: string; children: ReactNode }) {
   return (
     <div>
       <label htmlFor={id} className="mb-2 flex items-baseline justify-between text-[0.9rem] font-medium">
-        <span>{label}{required && <><span aria-hidden="true" className="ml-1 text-[var(--color-accent)]">*</span><span className="sr-only"> (required)</span></>}</span>{optional && <span className="t-label">Optional</span>}
+        <span>{label}{!optional && <><span aria-hidden="true" className="ml-1 text-[var(--color-signal)]">*</span><span className="sr-only"> (required)</span></>}</span>{optional && <span className="t-label">Optional</span>}
       </label>
       {children}
       {error && <p id={`${id}-err`} role="alert" className="mt-2 flex items-center gap-1.5 text-[0.85rem] text-[var(--color-signal)]"><AlertCircle size={14} aria-hidden="true" />{error}</p>}
@@ -103,18 +103,19 @@ export function ContactForm() {
     <form onSubmit={onSubmit} noValidate aria-busy={busy} className="surface p-6 md:p-10">
       <fieldset disabled={busy} className="m-0 min-w-0 space-y-6 border-0 p-0">
         <legend className="sr-only">Contact form</legend>
+        <p className="t-caption"><span aria-hidden="true" className="mr-1 text-[var(--color-signal)]">*</span>All fields are required.</p>
 
         <div className="grid gap-6 md:grid-cols-2">
-          <Field id="name" label="Name" error={errors.name?.message}><input id="name" autoComplete="name" autoCapitalize="words" enterKeyHint="next" className={control} {...d('name')} {...register('name')} /></Field>
+          <Field id="name" label="Name" error={errors.name?.message}><input id="name" autoComplete="name" autoCapitalize="words" enterKeyHint="next" className={control} aria-required="true" {...d('name')} {...register('name')} /></Field>
           <Field id="email" label="Business email" error={errors.email?.message}>
-            <input id="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" className={control} {...d('email')} {...register('email')} />
+            <input id="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" className={control} aria-required="true" {...d('email')} {...register('email')} />
             <EmailVerificationPanel key={ev.awaitingCode ? ev.challengeId : 'none'} v={ev} inputClassName={control} />
           </Field>
-          <Field id="company" label="Company" error={errors.company?.message}><input id="company" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" className={control} {...d('company')} {...register('company')} /></Field>
-          <Field id="phone" label="Phone number" required error={errors.phone?.message}><input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" aria-required="true" enterKeyHint="next" className={control} {...d('phone')} {...register('phone')} /></Field>
+          <Field id="company" label="Company" error={errors.company?.message}><input id="company" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" className={control} aria-required="true" {...d('company')} {...register('company')} /></Field>
+          <Field id="phone" label="Phone number" error={errors.phone?.message}><input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" aria-required="true" enterKeyHint="next" className={control} {...d('phone')} {...register('phone')} /></Field>
           <div className="md:col-span-2">
           <Field id="interest" label="Product or service of interest" error={errors.interest?.message}>
-            <select id="interest" className={control} {...d('interest')} {...register('interest')}>
+            <select id="interest" className={control} aria-required="true" {...d('interest')} {...register('interest')}>
               <option value="" disabled>Select one…</option>
               {interests.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
             </select>
@@ -123,7 +124,7 @@ export function ContactForm() {
         </div>
 
         <Field id="message" label="Project requirements" error={errors.message?.message}>
-          <textarea id="message" rows={6} maxLength={MESSAGE_MAX} placeholder="What are you trying to achieve, and what does your current process look like?" className={`${control} py-3 leading-relaxed`} {...d('message')} {...register('message')} />
+          <textarea id="message" rows={6} maxLength={MESSAGE_MAX} placeholder="What are you trying to achieve, and what does your current process look like?" className={`${control} py-3 leading-relaxed`} aria-required="true" {...d('message')} {...register('message')} />
           <p className="t-caption mt-2 text-right" aria-hidden="true">{messageValue?.length ?? 0} / {MESSAGE_MAX}</p>
         </Field>
 
@@ -136,8 +137,8 @@ export function ContactForm() {
 
         <div>
           <label className="flex cursor-pointer items-start gap-3 text-[0.9rem] text-[var(--color-muted)]">
-            <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-accent)]" {...d('consent')} {...register('consent')} />
-            <span>I have read the <Link to="/privacy" className="text-[var(--color-fg)] underline underline-offset-4 hover:text-[var(--color-accent)]">privacy notice</Link> and agree that SiteSureLabs may use these details to respond to my enquiry.</span>
+            <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--color-accent)]" aria-required="true" {...d('consent')} {...register('consent')} />
+            <span><span aria-hidden="true" className="mr-1 text-[var(--color-signal)]">*</span>I have read the <Link to="/privacy" className="text-[var(--color-fg)] underline underline-offset-4 hover:text-[var(--color-accent)]">privacy notice</Link> and agree that SiteSureLabs may use these details to respond to my enquiry.</span>
           </label>
           {errors.consent && <p id="consent-err" role="alert" className="mt-2 flex items-center gap-1.5 text-[0.85rem] text-[var(--color-signal)]"><AlertCircle size={14} aria-hidden="true" />{errors.consent.message}</p>}
         </div>
