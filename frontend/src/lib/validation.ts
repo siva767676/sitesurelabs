@@ -21,26 +21,16 @@ export const interests = [
   { value: 'other', label: 'Something else' },
 ] as const
 
-export const budgets = [
-  { value: '', label: 'Prefer not to say' },
-  { value: 'exploring', label: 'Still exploring' },
-  { value: 'small', label: 'Small pilot or proof of concept' },
-  { value: 'medium', label: 'Mid-sized project' },
-  { value: 'large', label: 'Large or multi-phase programme' },
-] as const
-
-export const timelines = [
-  { value: '', label: 'Prefer not to say' },
-  { value: 'asap', label: 'As soon as possible' },
-  { value: '1-3m', label: 'Within 1–3 months' },
-  { value: '3-6m', label: 'Within 3–6 months' },
-  { value: 'later', label: 'Later / no fixed date' },
-] as const
-
 const values = <T extends readonly { value: string }[]>(a: T) => a.map((x) => x.value) as [string, ...string[]]
 
+/** The longest "Project requirements" message. The API enforces the same limit (backend/app/schemas.py). */
+export const MESSAGE_MAX = 500
+
+/** Digits with an optional leading +, and the usual spaces, dashes, dots and brackets; 7 to 15 digits in all. Mirrors the API. */
+const isPhone = (v: string) => /^\+?\(?[0-9][0-9 ().-]*$/.test(v.replace(/\s+/g, ' ')) && v.replace(/\D/g, '').length >= 7 && v.replace(/\D/g, '').length <= 15
+
 export const enquirySchema = z.object({
-  kind: z.enum(['demo', 'project', 'general']),
+  kind: z.literal('demo'), // the form is a demo request
   name: z.string().trim().min(2, 'Please enter your name').max(120, 'That name is too long'),
   email: z
     .string().trim()
@@ -48,10 +38,9 @@ export const enquirySchema = z.object({
     .max(254)
     .refine((e) => !FREE_EMAIL_DOMAINS.includes(e.split('@')[1]?.toLowerCase() ?? ''), 'Please use your business email address'),
   company: z.string().trim().min(2, 'Please enter your company').max(160),
+  phone: z.string().trim().min(1, 'Please enter your phone number').max(32, 'That phone number is too long').refine(isPhone, 'Please enter a valid phone number, for example +91 98765 43210'),
   interest: z.enum(values(interests), 'Please choose a product or service'),
-  message: z.string().trim().min(20, 'Please share a little more detail (at least 20 characters)').max(4000, 'Please keep this under 4,000 characters'),
-  budget: z.enum(values(budgets)),
-  timeline: z.enum(values(timelines)),
+  message: z.string().trim().min(20, 'Please share a little more detail (at least 20 characters)').max(MESSAGE_MAX, `Please keep this under ${MESSAGE_MAX} characters`),
   consent: z.boolean().refine((v) => v === true, 'Please confirm you have read the privacy notice'),
   website: z.string().max(0).optional(),
 })

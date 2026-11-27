@@ -5,24 +5,18 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { AlertCircle, CheckCircle2 } from 'lucide-react'
 import { Button } from '@/components/ui/Button'
 import { ApiError, submitEnquiry, type EnquiryResponse } from '@/lib/api'
-import { budgets, enquirySchema, interestForProduct, interests, timelines, type EnquiryForm } from '@/lib/validation'
+import { enquirySchema, interestForProduct, interests, MESSAGE_MAX, type EnquiryForm } from '@/lib/validation'
 import { Turnstile, turnstileSiteKey } from './Turnstile'
 import { EmailVerificationPanel, useEmailVerification } from './EmailVerification'
-
-const kinds = [
-  { value: 'demo', label: 'Request a demo' },
-  { value: 'project', label: 'Discuss a project' },
-  { value: 'general', label: 'General enquiry' },
-] as const
 
 const now = () => Date.now()
 const serviceToInterest: Record<string, EnquiryForm['interest']> = {}
 
-function Field({ id, label, optional, error, children }: { id: string; label: string; optional?: boolean; error?: string; children: ReactNode }) {
+function Field({ id, label, optional, required, error, children }: { id: string; label: string; optional?: boolean; required?: boolean; error?: string; children: ReactNode }) {
   return (
     <div>
       <label htmlFor={id} className="mb-2 flex items-baseline justify-between text-[0.9rem] font-medium">
-        {label}{optional && <span className="t-label">Optional</span>}
+        <span>{label}{required && <><span aria-hidden="true" className="ml-1 text-[var(--color-accent)]">*</span><span className="sr-only"> (required)</span></>}</span>{optional && <span className="t-label">Optional</span>}
       </label>
       {children}
       {error && <p id={`${id}-err`} role="alert" className="mt-2 flex items-center gap-1.5 text-[0.85rem] text-[var(--color-signal)]"><AlertCircle size={14} aria-hidden="true" />{error}</p>}
@@ -34,7 +28,6 @@ const control = 'w-full min-h-[52px] rounded-[var(--radius-md)] border border-[v
 
 export function ContactForm() {
   const [params] = useSearchParams()
-  const t = params.get('type')
   const product = interestForProduct(params.get('product'))
   const service = params.get('service')
 
@@ -47,12 +40,11 @@ export function ContactForm() {
   const [tsReset, setTsReset] = useState(0)
   const onToken = useCallback((v: string | null) => setToken(v), [])
 
-  const kind = (t === 'demo' || t === 'project' || t === 'general' ? t : 'general') as EnquiryForm['kind']
-  const interest = (interests.some((i) => i.value === product) ? product : service ? (serviceToInterest[service] ?? 'custom-ai') : kind === 'project' ? 'custom-ai' : '') as EnquiryForm['interest']
+  const interest = (interests.some((i) => i.value === product) ? product : service ? (serviceToInterest[service] ?? 'custom-ai') : '') as EnquiryForm['interest']
 
   const { register, handleSubmit, setError, setFocus, reset, control: formControl, formState: { errors } } = useForm<EnquiryForm>({
     resolver: zodResolver(enquirySchema),
-    defaultValues: { kind, name: '', email: '', company: '', interest, message: '', budget: '', timeline: '', consent: false as unknown as true, website: '' },
+    defaultValues: { kind: 'demo', name: '', email: '', company: '', phone: '', interest, message: '', consent: false as unknown as true, website: '' },
     mode: 'onTouched',
   })
 
@@ -112,15 +104,6 @@ export function ContactForm() {
       <fieldset disabled={busy} className="m-0 min-w-0 space-y-6 border-0 p-0">
         <legend className="sr-only">Contact form</legend>
 
-        <div role="radiogroup" aria-label="Type of enquiry" className="grid gap-2 sm:flex sm:flex-wrap">
-          {kinds.map((k) => (
-            <label key={k.value} className="cursor-pointer">
-              <input type="radio" value={k.value} {...register('kind')} className="peer sr-only" />
-              <span className="chip min-h-[48px] w-full justify-center px-5 normal-case tracking-normal transition-colors sm:min-h-[44px] sm:w-auto peer-checked:border-[var(--color-accent)] peer-checked:bg-[var(--color-accent)]/10 peer-checked:text-[var(--color-fg)] peer-focus-visible:ring-2 peer-focus-visible:ring-[var(--color-accent)]">{k.label}</span>
-            </label>
-          ))}
-        </div>
-
         <div className="grid gap-6 md:grid-cols-2">
           <Field id="name" label="Name" error={errors.name?.message}><input id="name" autoComplete="name" autoCapitalize="words" enterKeyHint="next" className={control} {...d('name')} {...register('name')} /></Field>
           <Field id="email" label="Business email" error={errors.email?.message}>
@@ -128,23 +111,21 @@ export function ContactForm() {
             <EmailVerificationPanel key={ev.awaitingCode ? ev.challengeId : 'none'} v={ev} inputClassName={control} />
           </Field>
           <Field id="company" label="Company" error={errors.company?.message}><input id="company" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" className={control} {...d('company')} {...register('company')} /></Field>
+          <Field id="phone" label="Phone number" required error={errors.phone?.message}><input id="phone" type="tel" autoComplete="tel" inputMode="tel" placeholder="+91 98765 43210" aria-required="true" enterKeyHint="next" className={control} {...d('phone')} {...register('phone')} /></Field>
+          <div className="md:col-span-2">
           <Field id="interest" label="Product or service of interest" error={errors.interest?.message}>
             <select id="interest" className={control} {...d('interest')} {...register('interest')}>
               <option value="" disabled>Select one…</option>
               {interests.map((i) => <option key={i.value} value={i.value}>{i.label}</option>)}
             </select>
           </Field>
+          </div>
         </div>
 
         <Field id="message" label="Project requirements" error={errors.message?.message}>
-          <textarea id="message" rows={6} placeholder="What are you trying to achieve, and what does your current process look like?" className={`${control} py-3 leading-relaxed`} {...d('message')} {...register('message')} />
-          <p className="t-caption mt-2 text-right" aria-hidden="true">{messageValue?.length ?? 0} / 4000</p>
+          <textarea id="message" rows={6} maxLength={MESSAGE_MAX} placeholder="What are you trying to achieve, and what does your current process look like?" className={`${control} py-3 leading-relaxed`} {...d('message')} {...register('message')} />
+          <p className="t-caption mt-2 text-right" aria-hidden="true">{messageValue?.length ?? 0} / {MESSAGE_MAX}</p>
         </Field>
-
-        <div className="grid gap-6 md:grid-cols-2">
-          <Field id="budget" label="Budget" optional><select id="budget" className={control} {...register('budget')}>{budgets.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select></Field>
-          <Field id="timeline" label="Timeline" optional><select id="timeline" className={control} {...register('timeline')}>{timelines.map((b) => <option key={b.value} value={b.value}>{b.label}</option>)}</select></Field>
-        </div>
 
         {/* honeypot: invisible to people, tempting to bots */}
         <div aria-hidden="true" className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
