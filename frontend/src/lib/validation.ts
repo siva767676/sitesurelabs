@@ -8,15 +8,18 @@ export const FREE_EMAIL_DOMAINS = [
 ]
 
 /** The enquiry API accepts the interest value 'sitevision' (backend schema). Product page slugs can differ from it. */
-export const interestForProduct = (slug: string | null) => (slug === 'site-vision' ? 'sitevision' : slug)
+export const interestForProduct = (slug: string | null) => {
+  if (slug === 'site-vision') return 'sitevision'
+  // products that are still in development are not in the list: "Register interest" on them preselects "Something else"
+  if (slug === 'progress-tracker' || slug === 'robotic-dog') return 'other'
+  return slug
+}
 
 export const interests = [
   { value: 'anviksha', label: 'Anviksha: AI construction inspection' },
   { value: 'sitevision', label: 'SiteVision: 360° site capture' },
   { value: 'digi-reco', label: 'Digi Reco: steel reconciliation' },
   { value: 'parichay', label: 'Parichay: worker registration and entry passes' },
-  { value: 'progress-tracker', label: 'Progress Tracker (in development)' },
-  { value: 'robotic-dog', label: 'Robotic inspection dog (in development)' },
   { value: 'custom-ai', label: 'Custom AI / software engineering' },
   { value: 'other', label: 'Something else' },
 ] as const

@@ -82,7 +82,7 @@ def test_valid_enquiry_is_stored_and_listed(client):
     assert "ip_hash" not in rows[0]
 
 
-@pytest.mark.parametrize("interest", ["anviksha", "sitevision", "digi-reco", "parichay", "progress-tracker", "robotic-dog", "custom-ai", "other"])
+@pytest.mark.parametrize("interest", ["anviksha", "sitevision", "digi-reco", "parichay", "custom-ai", "other"])
 def test_every_product_can_be_the_interest(client, interest):
     r = post(client, interest=interest, message=f"We would like to talk about {interest} for our sites.")
     assert r.status_code == 201
@@ -317,3 +317,9 @@ def test_database_made_before_the_phone_field_is_upgraded_in_place(tmp_path):
     con = sqlite3.connect(path)
     assert [r[1] for r in con.execute("PRAGMA table_info(enquiries)")].count("phone") == 1
     con.close()
+
+
+@pytest.mark.parametrize("interest", ["progress-tracker", "robotic-dog"])
+def test_products_in_development_are_not_offered_as_an_interest(client, interest):
+    r = post(client, interest=interest)
+    assert r.status_code == 422 and "interest" in r.json()["error"]["fields"]

@@ -25,7 +25,7 @@ class EnquiryIn(BaseModel):
     email: EmailStr
     company: Company
     phone: str = Field(max_length=32)
-    interest: Literal["anviksha", "sitevision", "digi-reco", "parichay", "progress-tracker", "robotic-dog", "custom-ai", "other"]
+    interest: Literal["anviksha", "sitevision", "digi-reco", "parichay", "custom-ai", "other"]
     message: Message
     consent: Literal[True]
     # anti-abuse signals
