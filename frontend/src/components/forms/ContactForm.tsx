@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/Button'
 import { ApiError, submitEnquiry, type EnquiryResponse } from '@/lib/api'
 import { budgets, enquirySchema, interests, timelines, type EnquiryForm } from '@/lib/validation'
 import { Turnstile, turnstileSiteKey } from './Turnstile'
+import { EmailVerificationPanel, useEmailVerification } from './EmailVerification'
 
 const kinds = [
   { value: 'demo', label: 'Request a demo' },
@@ -56,19 +57,28 @@ export function ContactForm() {
   })
 
   const messageValue = useWatch({ control: formControl, name: 'message' })
+  const emailValue = useWatch({ control: formControl, name: 'email' }) ?? ''
+  const ev = useEmailVerification(emailValue)
 
   useEffect(() => { startedAt.current = now() }, [])
   useEffect(() => { if (status === 'success') successRef.current?.focus() }, [status])
 
   const onSubmit = handleSubmit(async (v) => {
     if (turnstileSiteKey && !token) { setServerError('Please complete the verification check below.'); setStatus('error'); return }
+    if (!ev.token) {
+      // the server refuses an unverified address too; this just tells the visitor what to do, before anything is sent
+      setError('email', { message: 'Verify this email address with the code we send you' }); setFocus('email')
+      setServerError('Please verify your email address first. Use the “Send verification code” button under the email field.'); setStatus('error')
+      return
+    }
     setStatus('submitting'); setServerError(null)
     try {
-      const res = await submitEnquiry({ ...v, consent: true, website: v.website ?? '', form_elapsed_ms: now() - startedAt.current, ...(token ? { turnstile_token: token } : {}) })
-      setDone(res); setStatus('success'); reset()
+      const res = await submitEnquiry({ ...v, consent: true, website: v.website ?? '', form_elapsed_ms: now() - startedAt.current, email_token: ev.token, ...(token ? { turnstile_token: token } : {}) })
+      setDone(res); setStatus('success'); reset(); ev.reset()
     } catch (e) {
       const err = e as ApiError
       setStatus('error')
+      if (err.code === 'email_not_verified' || err.code === 'email_verification_expired') ev.reset('Please verify your email address again.')
       if (err.fields) {
         Object.entries(err.fields).forEach(([k, m]) => setError(k as keyof EnquiryForm, { message: m }))
         const first = Object.keys(err.fields)[0] as keyof EnquiryForm
@@ -113,7 +123,10 @@ export function ContactForm() {
 
         <div className="grid gap-6 md:grid-cols-2">
           <Field id="name" label="Name" error={errors.name?.message}><input id="name" autoComplete="name" autoCapitalize="words" enterKeyHint="next" className={control} {...d('name')} {...register('name')} /></Field>
-          <Field id="email" label="Business email" error={errors.email?.message}><input id="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" className={control} {...d('email')} {...register('email')} /></Field>
+          <Field id="email" label="Business email" error={errors.email?.message}>
+            <input id="email" type="email" autoComplete="email" inputMode="email" autoCapitalize="none" autoCorrect="off" spellCheck={false} enterKeyHint="next" className={control} {...d('email')} {...register('email')} />
+            <EmailVerificationPanel key={ev.awaitingCode ? ev.challengeId : 'none'} v={ev} inputClassName={control} />
+          </Field>
           <Field id="company" label="Company" error={errors.company?.message}><input id="company" autoComplete="organization" autoCapitalize="words" enterKeyHint="next" className={control} {...d('company')} {...register('company')} /></Field>
           <Field id="interest" label="Product or service of interest" error={errors.interest?.message}>
             <select id="interest" className={control} {...d('interest')} {...register('interest')}>
