@@ -29,6 +29,16 @@ class Settings(BaseSettings):
     ip_hash_salt: str = "change-me"
     turnstile_secret_key: str | None = None  # enables Cloudflare Turnstile verification when set
 
+    # E-mail verification: a one-time code sent to the visitor's address before an enquiry can be submitted
+    otp_ttl_seconds: int = 600  # how long a code can be used
+    otp_max_attempts: int = 5  # wrong guesses allowed per code
+    otp_resend_seconds: int = 60  # minimum gap between codes for one address
+    otp_max_per_hour: int = 5  # codes per address per hour
+    otp_requests_per_ip: int = 10  # code requests per IP per window
+    otp_verifies_per_ip: int = 30  # code checks per IP per window
+    otp_ip_window_seconds: int = 600
+    verified_token_ttl_seconds: int = 1800  # how long a verified address can be used to send an enquiry
+
     # Notifications (all optional; enquiries are always stored first)
     notify_to: str | None = None
     notify_from: str | None = None

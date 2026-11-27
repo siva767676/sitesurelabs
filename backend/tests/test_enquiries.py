@@ -26,16 +26,42 @@ VALID = {
 
 
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
+    # Codes are "e-mailed" into client.mailbox instead of over SMTP. The limits for asking for codes are lifted here;
+    # test_email_verification.py covers them.
+    mailbox: list[tuple[str, str]] = []
+    monkeypatch.setattr("app.routes.verification.send_verification_email", lambda to, code, s: mailbox.append((to, code)))
     settings = Settings(
         app_env="test", database_url=f"sqlite:///{tmp_path / 'test.db'}", admin_token="secret-token", rate_limit_max=3,
-        cors_origins="http://localhost:5173", _env_file=None,
+        cors_origins="http://localhost:5173", smtp_host="smtp.test", otp_resend_seconds=0, otp_max_per_hour=1000,
+        otp_requests_per_ip=1000, otp_verifies_per_ip=1000, _env_file=None,
     )
     with TestClient(create_app(settings)) as c:
+        c.mailbox = mailbox
         yield c
 
 
+def attach_mailbox(c, monkeypatch):
+    """For tests that build their own app: route the e-mailed codes into c.mailbox."""
+    c.mailbox = []
+    monkeypatch.setattr("app.routes.verification.send_verification_email", lambda to, code, s: c.mailbox.append((to, code)))
+    return c
+
+
+def verified_token(client, email=VALID["email"]):
+    """Ask for a code, read it from the fake mailbox, type it back: the visitor's whole verification, in one call."""
+    asked = client.post("/api/email-verification/request", json={"email": email})
+    if asked.status_code != 200:
+        return "x" * 24  # an address the server will not verify (bad or free): the enquiry is rejected for its own reasons
+    code = client.mailbox[-1][1]
+    done = client.post("/api/email-verification/verify", json={"challenge_id": asked.json()["challenge_id"], "code": code})
+    assert done.status_code == 200
+    return done.json()["verification_token"]
+
+
 def post(client, **over):
+    if "email_token" not in over:
+        over["email_token"] = verified_token(client, over.get("email", VALID["email"]))
     return client.post("/api/enquiries", json={**VALID, **over})
 
 
@@ -181,19 +207,21 @@ def test_concurrent_writers_do_not_lock_each_other_out(tmp_path):
         assert db.scalar(select(func.count()).select_from(Enquiry)) == 48
 
 
-def test_notification_outcome_is_saved_on_the_enquiry(tmp_path):
+def test_notification_outcome_is_saved_on_the_enquiry(tmp_path, monkeypatch):
     # httpx refuses an ftp:// webhook at once, so delivery fails; the background task records that on the stored row
-    settings = Settings(app_env="test", database_url=f"sqlite:///{tmp_path / 'n.db'}", webhook_url="ftp://127.0.0.1/hook", _env_file=None)
+    settings = Settings(app_env="test", database_url=f"sqlite:///{tmp_path / 'n.db'}", webhook_url="ftp://127.0.0.1/hook", smtp_host="smtp.test", otp_resend_seconds=0, _env_file=None)
     with TestClient(create_app(settings)) as c:
+        attach_mailbox(c, monkeypatch)
         ref = post(c).json()["id"]
         with c.app.state.session_factory() as db:
             row = db.get(Enquiry, ref)
             assert row is not None and row.notified is False and (row.notify_error or "").startswith("webhook:")
 
 
-def test_in_memory_database():
-    settings = Settings(app_env="test", database_url="sqlite://", admin_token="t", _env_file=None)
+def test_in_memory_database(monkeypatch):
+    settings = Settings(app_env="test", database_url="sqlite://", admin_token="t", smtp_host="smtp.test", otp_resend_seconds=0, _env_file=None)
     with TestClient(create_app(settings)) as c:
+        attach_mailbox(c, monkeypatch)
         assert post(c).status_code == 201
         assert len(c.get("/api/admin/enquiries", headers={"Authorization": "Bearer t"}).json()) == 1
 

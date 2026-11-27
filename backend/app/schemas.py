@@ -32,6 +32,8 @@ class EnquiryIn(BaseModel):
     website: str = Field(default="", max_length=200)  # honeypot: must stay empty
     form_elapsed_ms: int = Field(ge=0, le=7 * 24 * 3600 * 1000)
     turnstile_token: str | None = Field(default=None, max_length=4096)
+    # proof that the address was verified with a one-time code (POST /api/email-verification/verify); single use
+    email_token: str = Field(min_length=20, max_length=200)
 
     @field_validator("name", "company", "message")
     @classmethod
@@ -49,6 +51,36 @@ class EnquiryIn(BaseModel):
     @classmethod
     def _lower(cls, v: str) -> str:
         return v.lower()
+
+
+class CodeRequestIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    email: EmailStr
+
+    @field_validator("email")
+    @classmethod
+    def _lower(cls, v: str) -> str:
+        return v.lower()
+
+
+class CodeRequestOut(BaseModel):
+    challenge_id: str
+    expires_in: int
+    resend_after: int
+
+
+class CodeVerifyIn(BaseModel):
+    model_config = ConfigDict(str_strip_whitespace=True, extra="forbid")
+
+    challenge_id: str = Field(min_length=32, max_length=32, pattern=r"^[0-9a-f]{32}$")
+    code: str = Field(pattern=r"^[0-9]{6}$")
+
+
+class CodeVerifyOut(BaseModel):
+    email: str
+    verification_token: str
+    valid_for: int
 
 
 class EnquiryOut(BaseModel):

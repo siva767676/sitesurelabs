@@ -10,7 +10,7 @@ from .config import Settings, get_settings
 from .db import make_session_factory
 from .errors import register_error_handlers
 from .logging_config import configure_logging
-from .routes import enquiries
+from .routes import enquiries, verification
 from .security import SlidingWindowLimiter
 
 log = logging.getLogger("app")
@@ -59,6 +59,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     register_error_handlers(app)
     app.include_router(enquiries.router)
+    app.include_router(verification.router)
 
     @app.get("/api/health", tags=["meta"])
     def health():

@@ -35,6 +35,26 @@ def _send_email(e: Enquiry, s: Settings) -> None:
         smtp.send_message(msg)
 
 
+def send_verification_email(to: str, code: str, s: Settings) -> None:
+    """The one-time code for the enquiry form. Plain text, and it says what to do if the visitor did not ask for it."""
+    msg = EmailMessage()
+    msg["Subject"] = f"{code} is your SiteSureLabs verification code"
+    msg["From"] = s.notify_from or s.smtp_username or "no-reply@localhost"
+    msg["To"] = to
+    minutes = max(1, s.otp_ttl_seconds // 60)
+    msg.set_content(
+        f"Your SiteSureLabs verification code is: {code}\n\n"
+        f"Enter it on the contact form to confirm this e-mail address. It works for {minutes} minutes and only once.\n\n"
+        "If you did not ask for this, you can safely ignore this message.\n"
+    )
+    with smtplib.SMTP(s.smtp_host, s.smtp_port, timeout=15) as smtp:
+        if s.smtp_starttls:
+            smtp.starttls()
+        if s.smtp_username and s.smtp_password:
+            smtp.login(s.smtp_username, s.smtp_password)
+        smtp.send_message(msg)
+
+
 def _send_webhook(e: Enquiry, s: Settings) -> None:
     payload = {
         "id": e.id, "created_at": e.created_at.isoformat(), "kind": e.kind, "name": e.name, "email": e.email, "company": e.company,

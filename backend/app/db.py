@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from datetime import datetime, timezone
 from pathlib import Path
 
-from sqlalchemy import Boolean, DateTime, Index, String, Text, TypeDecorator, create_engine, event
+from sqlalchemy import Boolean, DateTime, Index, Integer, String, Text, TypeDecorator, create_engine, event
 from sqlalchemy.engine import Dialect, make_url
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -48,6 +48,23 @@ class Enquiry(Base):
     notify_error: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     __table_args__ = (Index("ix_enquiries_dupe", "content_hash", "created_at"),)
+
+
+class EmailVerification(Base):
+    """A one-time code sent to an address, and later the proof that it was typed back. Hashes only, never the values."""
+
+    __tablename__ = "email_verifications"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)  # the challenge id the form holds
+    email: Mapped[str] = mapped_column(String(254), index=True)
+    code_hash: Mapped[str] = mapped_column(String(64))
+    ip_hash: Mapped[str] = mapped_column(String(64))
+    created_at: Mapped[datetime] = mapped_column(UTCDateTime(), default=lambda: datetime.now(timezone.utc), index=True)
+    expires_at: Mapped[datetime] = mapped_column(UTCDateTime())
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    verified_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)
+    token_hash: Mapped[str | None] = mapped_column(String(64), nullable=True, index=True)  # set once the code is right
+    consumed_at: Mapped[datetime | None] = mapped_column(UTCDateTime(), nullable=True)  # set when an enquiry used it
 
 
 def make_session_factory(database_url: str) -> sessionmaker[Session]:
